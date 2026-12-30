@@ -1,5 +1,5 @@
 import React from 'react';
-import { Home, Camera, Search, User, ShieldCheck, LogOut, Inbox, Database, List } from 'lucide-react';
+import { Home, Camera, Search, User, ShieldCheck, LogOut, Inbox, Database, List, ClipboardCheck } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
 /**
@@ -15,8 +15,8 @@ export default function AppShell({
   onTabChange 
 }: { 
   children: React.ReactNode;
-  activeTab?: 'home' | 'found' | 'lost' | 'profile' | 'intake' | 'inventory' | 'audit';
-  onTabChange?: (tab: 'home' | 'found' | 'lost' | 'profile' | 'intake' | 'inventory' | 'audit') => void;
+  activeTab?: 'home' | 'found' | 'lost' | 'profile' | 'claims' | 'intake' | 'inventory' | 'audit';
+  onTabChange?: (tab: 'home' | 'found' | 'lost' | 'profile' | 'claims' | 'intake' | 'inventory' | 'audit') => void;
 }) {
   const { userRole, logout } = useAuth();
 
@@ -75,6 +75,12 @@ export default function AppShell({
             </>
           ) : (
             <>
+              <NavItem 
+                icon={<ClipboardCheck size={24} />} 
+                label="Claims" 
+                active={activeTab === 'claims'} 
+                onClick={() => onTabChange?.('claims')} 
+              />
               <NavItem 
                 icon={<Inbox size={24} />} 
                 label="Intake" 

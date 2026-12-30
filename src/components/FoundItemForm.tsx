@@ -99,13 +99,14 @@ export default function FoundItemForm() {
       }
 
       try {
-        const response = await fetch('http://127.0.0.1:5000/api/claims/found', {
+        const response = await fetch('/api/claims/found', {
           method: 'POST',
           body: formData
         });
 
         if (!response.ok) {
-          throw new Error('Failed to submit item securely to backend.');
+          const body = await response.json().catch(() => null);
+          throw new Error(body?.error || 'The server could not be reached.');
         }
 
         const data = await response.json();
@@ -120,7 +121,7 @@ export default function FoundItemForm() {
         setLocationStatus('idle');
       } catch (err) {
         console.error(err);
-        setSubmitError('Failed to upload securely to Server.');
+        setSubmitError((err as Error).message);
       } finally {
         setIsSubmitting(false);
       }

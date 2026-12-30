@@ -11,7 +11,7 @@ interface Props {
 }
 
 export default function SecurityDashboard({ inventory, onAuthorizeRelease, onRejectHandover }: Props) {
-  const { userRole, isVerified } = useAuth();
+  const { userRole } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [showLiveScanner, setShowLiveScanner] = useState(false);
   const [showHandoverModal, setShowHandoverModal] = useState(false);
@@ -21,7 +21,7 @@ export default function SecurityDashboard({ inventory, onAuthorizeRelease, onRej
   const [toastMessage, setToastMessage] = useState<{ message: string, type: 'error' | 'success' } | null>(null);
 
   // Strict Rule: Invisible to STUDENT
-  if (userRole === 'STUDENT' || !isVerified) {
+  if (userRole !== 'SECURITY') {
     return null;
   }
 

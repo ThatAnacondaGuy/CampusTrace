@@ -1,13 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { User, ShieldCheck, QrCode, FileText, KeyRound, Shield, Clock, ScanLine, FileBarChart, AlertTriangle, CheckCircle, AlertCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import VerificationModal from './VerificationModal';
 
-export default function ProfileHub({ onNavigateToAssets, onNavigateToFlaggedUsers }: { onNavigateToAssets: () => void, onNavigateToFlaggedUsers?: () => void }) {
-  const { userRole, loginMethod, isVerified, profile, updateProfile } = useAuth();
+export default function ProfileHub({ onNavigateToAssets, onNavigateToClaims, onNavigateToFlaggedUsers }: { onNavigateToAssets: () => void, onNavigateToClaims: () => void, onNavigateToFlaggedUsers?: () => void }) {
+  const { userRole, profile, updateProfile } = useAuth();
   const [isEditing, setIsEditing] = useState(!profile.name || !profile.erp || !profile.email);
   const [formData, setFormData] = useState(profile);
-  const [showVerificationModal, setShowVerificationModal] = useState(false);
 
   useEffect(() => {
     setFormData(profile);
@@ -17,14 +15,6 @@ export default function ProfileHub({ onNavigateToAssets, onNavigateToFlaggedUser
     e.preventDefault();
     updateProfile(formData);
     setIsEditing(false);
-  };
-
-  const handleAction = (action?: () => void) => {
-    if (!isVerified) {
-      setShowVerificationModal(true);
-      return;
-    }
-    if (action) action();
   };
 
   if (userRole === 'SECURITY') {
@@ -159,10 +149,9 @@ export default function ProfileHub({ onNavigateToAssets, onNavigateToFlaggedUser
                 <input 
                   type="text" 
                   required
-                  disabled={loginMethod === 'ERP'}
                   value={formData.erp}
                   onChange={(e) => setFormData({...formData, erp: e.target.value})}
-                  className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 font-mono ${loginMethod === 'ERP' ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed' : 'bg-slate-50 border-slate-200 text-slate-900'}`}
+                  className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 font-mono bg-slate-50 border-slate-200 text-slate-900"
                   placeholder="8-digit ERP"
                 />
               </div>
@@ -172,10 +161,9 @@ export default function ProfileHub({ onNavigateToAssets, onNavigateToFlaggedUser
                 <input 
                   type="email" 
                   required
-                  disabled={loginMethod === 'EMAIL'}
+                  disabled
                   value={formData.email}
-                  onChange={(e) => setFormData({...formData, email: e.target.value})}
-                  className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 font-mono ${loginMethod === 'EMAIL' ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed' : 'bg-slate-50 border-slate-200 text-slate-900'}`}
+                  className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 font-mono bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed"
                   placeholder="@dypvp.edu.in"
                 />
               </div>
@@ -192,11 +180,9 @@ export default function ProfileHub({ onNavigateToAssets, onNavigateToFlaggedUser
                     <div className="w-14 h-14 bg-slate-100 rounded-full flex items-center justify-center border-2 border-slate-200">
                       <User size={28} className="text-slate-400" />
                     </div>
-                    {isVerified && (
-                      <div className="absolute -bottom-1 -right-1 bg-white rounded-full p-0.5">
+                    <div className="absolute -bottom-1 -right-1 bg-white rounded-full p-0.5">
                         <CheckCircle size={18} className="text-emerald-500 fill-emerald-100" />
                       </div>
-                    )}
                   </div>
                   <div>
                     <h2 className="text-xl font-bold text-slate-900">{profile.name || 'Student Name'}</h2>
@@ -226,14 +212,11 @@ export default function ProfileHub({ onNavigateToAssets, onNavigateToFlaggedUser
             <h3 className="font-bold text-slate-900 text-sm leading-tight">Registered Assets (QR)</h3>
           </button>
 
-          <button className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col items-start text-left hover:bg-slate-50 transition-colors relative active:scale-95">
-            <div className="absolute top-4 right-4 bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full border border-amber-200">
-              1 Pending
-            </div>
+          <button onClick={onNavigateToClaims} className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col items-start text-left hover:bg-slate-50 transition-colors active:scale-95">
             <div className="w-10 h-10 bg-slate-100 rounded-xl flex items-center justify-center mb-3">
               <FileText size={20} className="text-slate-700" />
             </div>
-            <h3 className="font-bold text-slate-900 text-sm leading-tight">Active Claims</h3>
+            <h3 className="font-bold text-slate-900 text-sm leading-tight">My Claims</h3>
           </button>
 
           <button className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col items-start text-left hover:bg-slate-50 transition-colors active:scale-95">

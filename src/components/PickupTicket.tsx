@@ -1,19 +1,19 @@
 import React, { useState } from 'react';
-import { ArrowLeft, QrCode, CheckCircle, Circle, MapPin, AlertTriangle, Clock, Share2 } from 'lucide-react';
-import { FoundItem } from '../App';
+import { ArrowLeft, CheckCircle, Circle, MapPin, AlertTriangle, Share2 } from 'lucide-react';
 
 interface Props {
-  item: FoundItem;
+  title: string;
+  pickupCode: string;
   onBack: () => void;
 }
 
-export default function PickupTicket({ item, onBack }: Props) {
+export default function PickupTicket({ title, pickupCode, onBack }: Props) {
   const [isCopied, setIsCopied] = useState(false);
 
   const handleShare = async () => {
     const shareData = {
       title: 'CampusTrace - Pickup Instructions',
-      text: `Pickup Authorization for ${item.title}.\nCode: AUTH-9X2B\nLocation: Main Security Desk, Admin Building, Room 101.`,
+      text: `Pickup for ${title}.\nLocation: Main Security Desk, Admin Building, Room 101.`,
       url: window.location.href,
     };
 
@@ -44,20 +44,12 @@ export default function PickupTicket({ item, onBack }: Props) {
         {/* Top Section: The Claim Ticket */}
         <div className="bg-white border-2 border-slate-900 rounded-md shadow-sm overflow-hidden">
           <div className="bg-slate-900 text-white p-4 text-center">
-            <h2 className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">Claim Authorization Code</h2>
-            <p className="text-3xl font-mono font-bold tracking-widest text-white">AUTH-9X2B</p>
+            <h2 className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">Your Pickup Code</h2>
+            <p className="text-4xl font-mono font-bold tracking-widest text-white">{pickupCode}</p>
           </div>
-          <div className="p-8 flex flex-col items-center border-b border-slate-100">
-            <div className="relative p-4 border-4 border-slate-900 rounded-md mb-5 group bg-white">
-              {/* Simulated Scanning Line */}
-              <div className="absolute top-0 left-0 w-full h-1 bg-indigo-500 opacity-70 animate-pulse"></div>
-              <QrCode size={180} className="text-slate-900" strokeWidth={1.2} />
-            </div>
-            <div className="flex items-center gap-2 text-slate-700 bg-slate-100 px-4 py-2 rounded-md border border-slate-200">
-              <Clock size={16} className="text-slate-500" />
-              <span className="text-xs font-bold uppercase tracking-wider">Valid for 24 Hours</span>
-            </div>
-          </div>
+          <p className="p-5 text-sm font-medium text-slate-700 text-center">
+            Tell this code to the security officer. Do not share it: it is how they know the item is yours.
+          </p>
         </div>
 
         {/* Middle Section: The Swiggy-Style Status Timeline */}
@@ -74,7 +66,7 @@ export default function PickupTicket({ item, onBack }: Props) {
               </div>
               <div>
                 <p className="text-sm font-bold text-slate-900">Item Logged by System</p>
-                <p className="text-xs font-medium text-slate-500 mt-0.5">Verified by CampusTrace AI</p>
+                <p className="text-xs font-medium text-slate-500 mt-0.5">Handed in by the finder</p>
               </div>
             </div>
 
@@ -84,8 +76,8 @@ export default function PickupTicket({ item, onBack }: Props) {
                 <CheckCircle size={14} className="text-white" />
               </div>
               <div>
-                <p className="text-sm font-bold text-slate-900">Ownership Verified</p>
-                <p className="text-xs font-medium text-slate-500 mt-0.5">Secret Key Match Confirmed</p>
+                <p className="text-sm font-bold text-slate-900">Claim Approved</p>
+                <p className="text-xs font-medium text-slate-500 mt-0.5">Checked by security staff</p>
               </div>
             </div>
 
@@ -95,7 +87,7 @@ export default function PickupTicket({ item, onBack }: Props) {
                 <div className="w-2 h-2 bg-white rounded-full animate-pulse"></div>
               </div>
               <div>
-                <p className="text-sm font-bold text-indigo-700">Ready for Pickup at Amnesty Box / Desk</p>
+                <p className="text-sm font-bold text-indigo-700">Ready for Pickup at the Security Desk</p>
                 <p className="text-xs font-medium text-indigo-500 mt-0.5">Awaiting student arrival</p>
               </div>
             </div>
@@ -107,7 +99,7 @@ export default function PickupTicket({ item, onBack }: Props) {
               </div>
               <div>
                 <p className="text-sm font-bold text-slate-400">Item Handed Over</p>
-                <p className="text-xs font-medium text-slate-400 mt-0.5">Pending security scan</p>
+                <p className="text-xs font-medium text-slate-400 mt-0.5">Needs your code and ID card</p>
               </div>
             </div>
           </div>
@@ -130,7 +122,7 @@ export default function PickupTicket({ item, onBack }: Props) {
               <div>
                 <h4 className="text-xs font-bold text-amber-900 uppercase tracking-widest mb-1.5">Mandatory Requirement</h4>
                 <p className="text-xs font-medium text-amber-800 leading-relaxed">
-                  You MUST present your physical University ID card to the security officer to complete the handover. The name on your ID must match your SSO login.
+                  You MUST present your physical University ID card to the security officer to complete the handover. It must match the campus email you logged in with.
                 </p>
               </div>
             </div>

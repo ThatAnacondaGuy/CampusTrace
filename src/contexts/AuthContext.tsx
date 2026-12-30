@@ -1,7 +1,12 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 
 export type Role = 'STUDENT' | 'SECURITY' | null;
-export type LoginMethod = 'EMAIL' | 'ERP' | null;
+
+/** Who the server says is logged in. The id is an email for students and a staff ID for security. */
+export interface Identity {
+  role: 'STUDENT' | 'SECURITY';
+  id: string;
+}
 
 interface UserProfile {
   name: string;
@@ -11,56 +16,47 @@ interface UserProfile {
 
 interface AuthContextType {
   userRole: Role;
-  loginMethod: LoginMethod;
-  isVerified: boolean;
+  isLoading: boolean;
   profile: UserProfile;
-  ocrAttempts: number;
-  login: (role: Role, method?: LoginMethod) => void;
+  login: (identity: Identity) => void;
   logout: () => void;
-  verifyUser: () => void;
   updateProfile: (data: Partial<UserProfile>) => void;
-  incrementOcrAttempts: () => void;
 }
+
+const EMPTY_PROFILE: UserProfile = { name: '', erp: '', email: '' };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [userRole, setUserRole] = useState<Role>(null);
-  const [loginMethod, setLoginMethod] = useState<LoginMethod>(null);
-  const [isVerified, setIsVerified] = useState<boolean>(false);
-  const [ocrAttempts, setOcrAttempts] = useState<number>(0);
-  const [profile, setProfile] = useState<UserProfile>({ name: '', erp: '', email: '' });
+  const [isLoading, setIsLoading] = useState(true);
+  const [profile, setProfile] = useState<UserProfile>(EMPTY_PROFILE);
 
-  const login = (role: Role, method: LoginMethod = 'EMAIL', explicitId: string = '') => {
+  const login = ({ role, id }: Identity) => {
     setUserRole(role);
-    setLoginMethod(method);
-    setIsVerified(false);
-    setOcrAttempts(0);
-    setProfile({ 
-      name: '', 
-      erp: method === 'ERP' ? (explicitId || '12345678') : '', 
-      email: method === 'EMAIL' ? (explicitId || 'student@dypvp.edu.in') : '' 
-    });
+    setProfile({ ...EMPTY_PROFILE, email: role === 'STUDENT' ? id : '' });
   };
 
   const logout = () => {
+    fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     setUserRole(null);
-    setLoginMethod(null);
-    setIsVerified(false);
-    setOcrAttempts(0);
-    setProfile({ name: '', erp: '', email: '' });
+    setProfile(EMPTY_PROFILE);
   };
 
-  const verifyUser = () => setIsVerified(true);
-  
+  // The session lives in a cookie this code cannot read, so ask the server after a page reload.
+  useEffect(() => {
+    fetch('/api/auth/me')
+      .then(async (res) => { if (res.ok) login(await res.json()); })
+      .catch(() => {})
+      .finally(() => setIsLoading(false));
+  }, []);
+
   const updateProfile = (data: Partial<UserProfile>) => {
     setProfile(prev => ({ ...prev, ...data }));
   };
 
-  const incrementOcrAttempts = () => setOcrAttempts(prev => prev + 1);
-
   return (
-    <AuthContext.Provider value={{ userRole, loginMethod, isVerified, profile, ocrAttempts, login, logout, verifyUser, updateProfile, incrementOcrAttempts }}>
+    <AuthContext.Provider value={{ userRole, isLoading, profile, login, logout, updateProfile }}>
       {children}
     </AuthContext.Provider>
   );

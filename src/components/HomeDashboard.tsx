@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import { Search, Filter, MapPin, Clock, ChevronRight, ShieldCheck, QrCode, Lock, ShieldAlert, CheckCircle } from 'lucide-react';
 import { FoundItem } from '../App';
-import { useAuth } from '../contexts/AuthContext';
-import VerificationModal from './VerificationModal';
 import LiveScannerModal from './LiveScannerModal';
 
 interface Props {
@@ -16,16 +14,10 @@ export default function HomeDashboard({ items, onItemClick }: Props) {
   const [activeStatus, setActiveStatus] = useState('All');
   const [sortBy, setSortBy] = useState<'timeAgo' | 'location'>('timeAgo');
   const [isStatusMenuOpen, setIsStatusMenuOpen] = useState(false);
-  const { isVerified } = useAuth();
-  const [showVerificationModal, setShowVerificationModal] = useState(false);
   const [showScanner, setShowScanner] = useState(false);
   const [scanSuccess, setScanSuccess] = useState(false);
 
   const handleScanClick = () => {
-    if (!isVerified) {
-      setShowVerificationModal(true);
-      return;
-    }
     setShowScanner(true);
   };
 
@@ -267,7 +259,7 @@ export default function HomeDashboard({ items, onItemClick }: Props) {
                 ) : (
                   <button className="text-[11px] font-bold bg-slate-900 text-white px-3 py-1.5 rounded-lg hover:bg-slate-800 flex items-center gap-1.5 transition-colors">
                     <Lock size={12} />
-                    Initiate Claim Verification
+                    Claim This Item
                   </button>
                 )}
               </div>
@@ -302,7 +294,6 @@ export default function HomeDashboard({ items, onItemClick }: Props) {
           <span className="text-sm tracking-wide">Scan Return-Me Tag</span>
         </button>
       </div>
-      <VerificationModal isOpen={showVerificationModal} onClose={() => setShowVerificationModal(false)} />
       
       {showScanner && (
         <LiveScannerModal 

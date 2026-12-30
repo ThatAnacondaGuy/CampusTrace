@@ -1,13 +1,22 @@
 import React, { useState } from 'react';
 import { Search, MapPin, Calendar, AlertTriangle, Shield, Laptop, CreditCard, Book, Shirt, Package, ChevronDown, Sparkles, CheckCircle2 } from 'lucide-react';
 
-export default function LostItemForm() {
+interface Match {
+  id: string;
+  lat: number;
+  lng: number;
+  foundAt: string;
+  hasImage: boolean;
+}
+
+export default function LostItemForm({ onOpenMatch }: { onOpenMatch: (match: Match, description: string) => void }) {
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [isCategoryOpen, setIsCategoryOpen] = useState(false);
   const [description, setDescription] = useState('');
   const [dateLost, setDateLost] = useState('');
-  const [contactInfo, setContactInfo] = useState('');
-  const [errors, setErrors] = useState<{ category?: string; description?: string; location?: string; contact?: string }>({});
+  const [matches, setMatches] = useState<Match[] | null>(null);
+  const [searchError, setSearchError] = useState('');
+  const [errors, setErrors] = useState<{ category?: string; description?: string; location?: string }>({});
   
   const [locationStatus, setLocationStatus] = useState<'idle' | 'loading' | 'pinned'>('idle');
   const [coordinates, setCoordinates] = useState<{ lat: number, lng: number } | null>(null);
@@ -40,41 +49,35 @@ export default function LostItemForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    const newErrors: { category?: string; description?: string; location?: string; contact?: string } = {};
+    const newErrors: { category?: string; description?: string; location?: string } = {};
     let isValid = true;
 
     if (!selectedCategory) { newErrors.category = 'Required'; isValid = false; }
     if (!description.trim() || description.length < 20) { newErrors.description = 'Too short'; isValid = false; }
     if (!coordinates) { newErrors.location = 'Required'; isValid = false; }
-    if (!contactInfo.trim()) { newErrors.contact = 'Required'; isValid = false; }
 
     setErrors(newErrors);
 
     if (isValid && coordinates) {
       setIsSubmitting(true);
+      setSearchError('');
+      setMatches(null);
       try {
-        const response = await fetch('http://127.0.0.1:5000/api/claims/claim', {
+        const response = await fetch('/api/claims/search', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            mySecretKeyDescription: description,
-            lostLat: coordinates.lat,
-            lostLng: coordinates.lng,
-            lostTimestamp: dateLost ? new Date(dateLost).toISOString() : new Date().toISOString()
+            category: selectedCategory,
+            lat: coordinates.lat,
+            lng: coordinates.lng,
+            lostAt: dateLost ? new Date(dateLost).toISOString() : new Date().toISOString()
           })
         });
-
         const data = await response.json();
-        
-        if (data.status === 'APPROVED') {
-          alert(`HIGH CONFIDENCE MATCH! Unified AI Score: ${data.score.toFixed(2)}. Proceed to security to claim it.`);
-        } else if (data.status === 'PROVISIONAL') {
-          alert(`PROVISIONAL MATCH. AI Score: ${data.score.toFixed(2)}. Security will contact you for manual review.`);
-        } else {
-          alert(`MATCH FAILED. AI Score: ${data.score.toFixed(2)}. No items in database match this description or spatiotemporal window.`);
-        }
+        if (response.ok) setMatches(data);
+        else setSearchError(data.error);
       } catch (err) {
-        alert('Server unreachable. Please check backend connection.');
+        setSearchError('The server could not be reached. Try again.');
       } finally {
         setIsSubmitting(false);
       }
@@ -152,18 +155,41 @@ export default function LostItemForm() {
           <input type="datetime-local" value={dateLost} onChange={(e) => setDateLost(e.target.value)} className="w-full bg-white border border-slate-300 rounded-xl px-4 py-4" />
         </div>
 
-        <div className="space-y-2">
-          <label className="block text-sm font-semibold text-slate-900">Contact Email / Phone *</label>
-          <input type="text" value={contactInfo} onChange={(e) => setContactInfo(e.target.value)} placeholder="student@university.edu" className="w-full bg-white border border-slate-300 rounded-xl px-4 py-4" />
-        </div>
-
         <div className="pt-6 mt-8">
           <button type="submit" disabled={isSubmitting} className="w-full bg-sky-600 text-white font-bold text-lg py-4 rounded-xl shadow-md hover:bg-sky-700 flex items-center justify-center gap-2">
             <Search size={22} />
-            {isSubmitting ? 'Running Math Engine...' : 'Scan Database for Matches'}
+            {isSubmitting ? 'Searching...' : 'Find Possible Matches'}
           </button>
         </div>
       </form>
+
+      {searchError && <p role="alert" className="mt-6 text-sm font-medium text-red-700">{searchError}</p>}
+      {matches && (
+        <section className="mt-8 space-y-3" aria-live="polite">
+          <h3 className="text-lg font-bold text-slate-900">
+            {matches.length ? 'Could it be one of these?' : 'Nothing like this has been handed in yet'}
+          </h3>
+          <p className="text-sm text-slate-600">
+            {matches.length
+              ? 'Open an item to claim it. Security staff decide every claim.'
+              : 'This search is not saved, so check again later.'}
+          </p>
+          {matches.map((match) => (
+            <button
+              key={match.id}
+              type="button"
+              onClick={() => onOpenMatch(match, description)}
+              className="w-full bg-white border border-slate-200 rounded-xl p-3 flex items-center gap-4 text-left hover:bg-slate-50"
+            >
+              {match.hasImage && <img src={`/api/claims/${match.id}/image`} alt="" className="w-16 h-16 rounded-lg object-cover" />}
+              <span className="flex-1">
+                <span className="block text-sm font-bold text-slate-900">Found {new Date(match.foundAt).toLocaleString()}</span>
+                <span className="block text-xs text-slate-600 mt-1">GPS: {match.lat.toFixed(4)}, {match.lng.toFixed(4)}</span>
+              </span>
+            </button>
+          ))}
+        </section>
+      )}
     </div>
   );
 }

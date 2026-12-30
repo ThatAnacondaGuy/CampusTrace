@@ -1,175 +1,109 @@
 import React, { useState } from 'react';
-import { Shield, Lock, Loader2, CheckCircle, X, AlertTriangle, XCircle } from 'lucide-react';
+import { Shield, Lock, Loader2, Clock, X } from 'lucide-react';
 
 interface Props {
   assetId: string;
+  initialAnswer?: string;
   onClose: () => void;
-  onSuccess: () => void;
+  onViewClaims: () => void;
 }
 
-export default function ClaimVerificationModal({ assetId, onClose, onSuccess }: Props) {
-  const [secretKey, setSecretKey] = useState('');
-  const [isVerifying, setIsVerifying] = useState(false);
-  const [result, setResult] = useState<'idle' | 'success' | 'provisional' | 'failed'>('idle');
-  const [scoreInfo, setScoreInfo] = useState('');
+export default function ClaimVerificationModal({ assetId, initialAnswer = '', onClose, onViewClaims }: Props) {
+  const [answer, setAnswer] = useState(initialAnswer);
+  const [isSending, setIsSending] = useState(false);
+  const [isSent, setIsSent] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleVerify = async () => {
-    if (!secretKey.trim()) return;
-    setIsVerifying(true);
-    
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSending(true);
+    setError('');
     try {
-      const resp = await fetch(`http://127.0.0.1:5000/api/claims/${assetId}/verify-direct`, {
+      const res = await fetch(`/api/claims/${assetId}/claim`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ secretKey })
+        body: JSON.stringify({ answer })
       });
-
-      if (!resp.ok) throw new Error('Verification failed.');
-
-      const data = await resp.json();
-      setScoreInfo(`[Verified Score: ${data.confidenceScore.toFixed(2)}]`);
-
-      if (data.status === 'APPROVED') {
-        setResult('success');
-      } else if (data.status === 'PROVISIONAL') {
-        setResult('provisional');
-      } else {
-        setResult('failed');
-      }
+      if (res.ok) setIsSent(true);
+      else setError((await res.json().catch(() => null))?.error || 'Your claim could not be sent. Try again.');
     } catch {
-      alert("Failed to reach mathematical logic engine. Is Python VLV running?");
-      setResult('failed');
+      setError('The server could not be reached. Your claim was not sent.');
     } finally {
-      setIsVerifying(false);
+      setIsSending(false);
     }
   };
 
   return (
     <div className="fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 font-sans animate-in fade-in duration-200">
-      <div className="bg-white w-full max-w-md rounded-md shadow-2xl overflow-hidden flex flex-col border border-slate-200">
-        {/* Header */}
+      <div role="dialog" aria-modal="true" aria-label="Claim this item" className="bg-white w-full max-w-md rounded-md shadow-2xl overflow-hidden flex flex-col border border-slate-200">
         <div className="bg-slate-900 text-white p-5 flex items-center gap-3">
           <Shield className="text-indigo-400" size={24} />
-          <h2 className="text-lg font-bold tracking-wide uppercase">Ownership Verification</h2>
-          <button 
-            onClick={onClose} 
-            disabled={isVerifying}
+          <h2 className="text-lg font-bold tracking-wide">Claim This Item</h2>
+          <button
+            onClick={onClose}
+            disabled={isSending}
+            aria-label="Close"
             className="ml-auto text-slate-400 hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <X size={20} />
           </button>
         </div>
 
-        {/* Body */}
-        <div className="p-6 space-y-6">
-          {result === 'idle' && (
-            <>
-              <div className="space-y-2">
-                <p className="text-sm text-slate-700 font-medium leading-relaxed">
-                  To protect campus property, you must prove ownership. Describe a unique, hidden, or highly specific detail about this item that is not visible in the blurred preview.
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <textarea
-                  rows={4}
-                  value={secretKey}
-                  onChange={(e) => setSecretKey(e.target.value)}
-                  placeholder="e.g., There is a faded Batman sticker on the bottom left casing, or the screen has a deep scratch near the camera."
-                  className="w-full border-2 border-slate-300 rounded-md p-4 text-slate-900 text-sm focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 resize-none transition-colors font-medium"
-                  disabled={isVerifying}
-                />
-                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-start gap-1.5 mt-2">
-                  <Lock size={14} className="flex-shrink-0 mt-0.5" />
-                  <span>Our AI will compare your description against the finder's secure log. Be as specific as possible.</span>
-                </p>
-              </div>
-
-              <div className="pt-2 flex flex-col gap-3">
-                <button
-                  onClick={handleVerify}
-                  disabled={isVerifying || !secretKey.trim()}
-                  className="w-full py-4 bg-indigo-700 text-white font-bold rounded-md hover:bg-indigo-800 transition-colors disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm uppercase tracking-wider shadow-sm"
-                >
-                  {isVerifying ? (
-                    <>
-                      <Loader2 size={18} className="animate-spin" />
-                      Analyzing Semantic Match...
-                    </>
-                  ) : (
-                    'Run AI Verification Match'
-                  )}
-                </button>
-                <button
-                  onClick={onClose}
-                  disabled={isVerifying}
-                  className="w-full py-3 bg-slate-100 text-slate-700 font-bold rounded-md hover:bg-slate-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm uppercase tracking-wider"
-                >
-                  Cancel
-                </button>
-              </div>
-
-
-            </>
-          )}
-
-          {result === 'success' && (
-            <div className="py-8 flex flex-col items-center text-center space-y-4 animate-in zoom-in-95 duration-300">
-              <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mb-2">
-                <CheckCircle size={32} className="text-emerald-600" />
-              </div>
-              <h3 className="text-xl font-bold text-slate-900 uppercase tracking-tight">Match Confirmed</h3>
-              <p className="text-xs font-bold text-emerald-600 mb-2">{scoreInfo}</p>
-              <p className="text-sm text-slate-600 font-medium max-w-[280px]">
-                Your description semantically matches the secure log. You have successfully verified ownership.
-              </p>
-              <button
-                onClick={onSuccess}
-                className="mt-6 w-full py-4 bg-slate-900 text-white font-bold rounded-md hover:bg-slate-800 transition-colors text-sm uppercase tracking-wider shadow-sm"
-              >
-                View Pickup Instructions
-              </button>
+        {isSent ? (
+          <div className="p-6 py-8 flex flex-col items-center text-center space-y-4">
+            <div className="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center">
+              <Clock size={32} className="text-amber-600" />
             </div>
-          )}
-
-          {result === 'provisional' && (
-            <div className="py-8 flex flex-col items-center text-center space-y-4 animate-in zoom-in-95 duration-300">
-              <div className="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mb-2">
-                <AlertTriangle size={32} className="text-amber-600" />
-              </div>
-              <h3 className="text-xl font-bold text-slate-900 uppercase tracking-tight">Provisional Match</h3>
-              <p className="text-xs font-bold text-amber-600 mb-2">{scoreInfo}</p>
-              <p className="text-sm text-slate-600 font-medium max-w-[280px]">
-                Visual Verification Required. The AI could not definitively confirm your detail. You may proceed, but you must physically demonstrate this detail to the security officer.
-              </p>
+            <h3 className="text-xl font-bold text-slate-900">Sent to Security Staff</h3>
+            <p className="text-sm text-slate-600 font-medium max-w-[300px]">
+              They will compare your answer with what the finder wrote. If they approve it, your pickup code appears in My Claims.
+            </p>
+            <button
+              onClick={onViewClaims}
+              className="w-full py-4 bg-slate-900 text-white font-bold rounded-md hover:bg-slate-800 transition-colors text-sm"
+            >
+              See My Claims
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="p-6 space-y-5">
+            <label htmlFor="claimAnswer" className="block text-sm text-slate-700 font-medium leading-relaxed">
+              Describe something about this item that only its owner would know, such as a mark, a sticker or what is inside.
+            </label>
+            <textarea
+              id="claimAnswer"
+              rows={4}
+              maxLength={1000}
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+              placeholder="e.g., There is a faded Batman sticker on the bottom left, and a deep scratch near the camera."
+              className="w-full border-2 border-slate-300 rounded-md p-4 text-slate-900 text-sm focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 resize-none transition-colors font-medium"
+              disabled={isSending}
+            />
+            <p className="text-xs font-medium text-slate-600 flex items-start gap-1.5">
+              <Lock size={14} className="flex-shrink-0 mt-0.5" />
+              <span>Security staff read your answer and decide. You can claim each item only once, so be specific.</span>
+            </p>
+            {error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}
+            <div className="flex flex-col gap-3">
               <button
-                onClick={onSuccess}
-                className="mt-6 w-full py-4 bg-amber-600 text-white font-bold rounded-md hover:bg-amber-700 transition-colors text-sm uppercase tracking-wider shadow-sm"
+                type="submit"
+                disabled={isSending || !answer.trim()}
+                className="w-full py-4 bg-indigo-700 text-white font-bold rounded-md hover:bg-indigo-800 transition-colors disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm shadow-sm"
               >
-                View Provisional Pickup Instructions
+                {isSending ? <><Loader2 size={18} className="animate-spin" /> Sending...</> : 'Send Claim to Security'}
               </button>
-            </div>
-          )}
-
-          {result === 'failed' && (
-            <div className="py-8 flex flex-col items-center text-center space-y-4 animate-in zoom-in-95 duration-300">
-              <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mb-2">
-                <XCircle size={32} className="text-red-600" />
-              </div>
-              <h3 className="text-xl font-bold text-slate-900 uppercase tracking-tight">Verification Failed</h3>
-              <p className="text-xs font-bold text-red-600 mb-2">{scoreInfo}</p>
-              <p className="text-sm text-slate-600 font-medium max-w-[280px]">
-                Security Alert: The detail provided does not match the secure visual log. Your claim has been rejected and flagged.
-              </p>
               <button
+                type="button"
                 onClick={onClose}
-                className="mt-6 w-full py-4 bg-slate-100 text-slate-700 font-bold rounded-md hover:bg-slate-200 transition-colors text-sm uppercase tracking-wider shadow-sm"
+                disabled={isSending}
+                className="w-full py-3 bg-slate-100 text-slate-700 font-bold rounded-md hover:bg-slate-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm"
               >
-                Close
+                Cancel
               </button>
             </div>
-          )}
-        </div>
+          </form>
+        )}
       </div>
     </div>
   );

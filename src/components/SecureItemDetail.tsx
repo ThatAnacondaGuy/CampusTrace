@@ -2,37 +2,20 @@ import React, { useState } from 'react';
 import { ArrowLeft, ShieldAlert, Lock, MapPin, Clock, Tag } from 'lucide-react';
 import { FoundItem } from '../App';
 import ClaimVerificationModal from './ClaimVerificationModal';
-import PickupTicket from './PickupTicket';
-import { useAuth } from '../contexts/AuthContext';
-import VerificationModal from './VerificationModal';
 
 interface Props {
   item: FoundItem;
+  draftAnswer?: string;
   onBack: () => void;
+  onViewClaims: () => void;
 }
 
-export default function SecureItemDetail({ item, onBack }: Props) {
+export default function SecureItemDetail({ item, draftAnswer, onBack, onViewClaims }: Props) {
   const [showClaimVerification, setShowClaimVerification] = useState(false);
-  const [showTicket, setShowTicket] = useState(false);
-  const { isVerified } = useAuth();
-  const [showVerificationModal, setShowVerificationModal] = useState(false);
 
   const handleClaimClick = () => {
-    if (!isVerified) {
-      setShowVerificationModal(true);
-      return;
-    }
     setShowClaimVerification(true);
   };
-
-  // We use the live tags sent by Python VLV Backend!
-  const getTags = () => {
-    return item.tags && item.tags.length > 0 ? item.tags : [item.category.toUpperCase(), 'UNKNOWN_ATTR'];
-  };
-
-  if (showTicket) {
-    return <PickupTicket item={item} onBack={onBack} />;
-  }
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
@@ -84,20 +67,20 @@ export default function SecureItemDetail({ item, onBack }: Props) {
             </div>
           </div>
 
-          {/* GLINER Tags */}
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+          {/* AI tags. The server sends them to security staff only: they can describe the secret detail. */}
+          {item.tags && item.tags.length > 0 && <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
             <h3 className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-4 flex items-center gap-1.5">
               <Tag size={14} />
               Extracted Item Attributes (GLINER)
             </h3>
             <div className="flex flex-wrap gap-2">
-              {getTags().map(tag => (
+              {item.tags.map(tag => (
                 <span key={tag} className="px-2.5 py-1.5 bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-bold uppercase tracking-wider rounded-md">
                   [{tag}]
                 </span>
               ))}
             </div>
-          </div>
+          </div>}
 
           {/* Status History */}
           <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
@@ -120,8 +103,8 @@ export default function SecureItemDetail({ item, onBack }: Props) {
               <div className="flex gap-4 mb-5 relative z-10">
                 <div className="w-3 h-3 rounded-full bg-emerald-500 mt-1 ring-4 ring-white"></div>
                 <div>
-                  <p className="text-sm font-bold text-slate-900">AI Verification</p>
-                  <p className="text-xs font-medium text-slate-500">Attributes Extracted</p>
+                  <p className="text-sm font-bold text-slate-900">ID Numbers Checked</p>
+                  <p className="text-xs font-medium text-slate-500">Aadhaar and PAN numbers in the photo are covered</p>
                 </div>
               </div>
               
@@ -129,7 +112,7 @@ export default function SecureItemDetail({ item, onBack }: Props) {
                 <div className="w-3 h-3 rounded-full bg-indigo-500 mt-1 ring-4 ring-white animate-pulse"></div>
                 <div>
                   <p className="text-sm font-bold text-indigo-700">Awaiting Claim</p>
-                  <p className="text-xs font-medium text-indigo-500">Ready for owner verification</p>
+                  <p className="text-xs font-medium text-indigo-500">Security staff decide every claim</p>
                 </div>
               </div>
             </div>
@@ -139,7 +122,7 @@ export default function SecureItemDetail({ item, onBack }: Props) {
           <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex gap-3">
             <ShieldAlert size={20} className="text-amber-600 flex-shrink-0" />
             <p className="text-sm text-amber-800 font-medium">
-              To claim this item, you must provide the secret key or answer specific challenge questions about its hidden attributes.
+              To claim this item, describe a detail only its owner would know. Security staff compare it with what the finder wrote.
             </p>
           </div>
         </div>
@@ -153,7 +136,7 @@ export default function SecureItemDetail({ item, onBack }: Props) {
             className="w-full py-4 px-4 bg-slate-900 text-white font-bold rounded-xl hover:bg-slate-800 transition-transform active:scale-[0.98] shadow-lg flex items-center justify-center gap-2"
           >
             <Lock size={20} />
-            Initiate Claim Verification (Secret Key)
+            Claim This Item
           </button>
         </div>
       </div>
@@ -162,14 +145,11 @@ export default function SecureItemDetail({ item, onBack }: Props) {
       {showClaimVerification && (
         <ClaimVerificationModal 
           assetId={item.id}
-          onClose={() => setShowClaimVerification(false)} 
-          onSuccess={() => {
-            setShowClaimVerification(false);
-            setShowTicket(true);
-          }}
+          initialAnswer={draftAnswer}
+          onClose={() => setShowClaimVerification(false)}
+          onViewClaims={onViewClaims}
         />
       )}
-      <VerificationModal isOpen={showVerificationModal} onClose={() => setShowVerificationModal(false)} />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ShieldCheck, Lock, Building, ShieldAlert, ArrowRight, Eye, EyeOff, MailCheck, PhoneCall } from 'lucide-react';
+import { ShieldCheck, Lock, Building, ShieldAlert, ArrowRight, Eye, EyeOff, PhoneCall } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
 export default function LoginPortal() {
@@ -7,54 +7,66 @@ export default function LoginPortal() {
   const [activeTab, setActiveTab] = useState<'student' | 'security'>('student');
   
   // Student State
-  const [studentLoginMethod, setStudentLoginMethod] = useState<'email' | 'erp'>('email');
   const [studentEmailPrefix, setStudentEmailPrefix] = useState('');
-  const [studentErp, setStudentErp] = useState('');
-  const [studentPassword, setStudentPassword] = useState('');
-  const [showStudentPassword, setShowStudentPassword] = useState(false);
-  
+  const [codeSent, setCodeSent] = useState(false);
+  const [code, setCode] = useState('');
+
   // Security State
   const [staffId, setStaffId] = useState('');
   const [pin, setPin] = useState('');
   const [showSecurityPassword, setShowSecurityPassword] = useState(false);
 
-  // Recovery State
-  const [recoveryMode, setRecoveryMode] = useState<'none' | 'student' | 'security'>('none');
-  const [recoveryInput, setRecoveryInput] = useState('');
-  const [recoverySent, setRecoverySent] = useState(false);
+  const [showPinHelp, setShowPinHelp] = useState(false);
+  const [error, setError] = useState('');
+  const [isBusy, setIsBusy] = useState(false);
 
-  const handleStudentSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const isValid = studentLoginMethod === 'email' 
-      ? studentEmailPrefix.length > 0 && studentPassword.length > 0
-      : studentErp.length === 8 && studentPassword.length > 0;
-      
-    if (isValid) {
-      if (studentLoginMethod === 'email') {
-        login('STUDENT', 'EMAIL', `${studentEmailPrefix}@dypvp.edu.in`);
-      } else {
-        login('STUDENT', 'ERP', studentErp);
-      }
+  const email = `${studentEmailPrefix.trim()}@dypvp.edu.in`;
+
+  /** Sends a login request. Returns the reply, or shows the server's error and returns null. */
+  const post = async (path: string, body: object) => {
+    setIsBusy(true);
+    setError('');
+    try {
+      const res = await fetch(`/api/auth/${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok) return data;
+      setError(data?.error || 'The server could not be reached. Please try again.');
+    } catch {
+      setError('The server could not be reached. Please try again.');
+    } finally {
+      setIsBusy(false);
     }
+    return null;
   };
 
-  const handleSecuritySubmit = (e: React.FormEvent) => {
+  const handleStudentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (staffId && pin) {
-      login('SECURITY', 'EMAIL');
+    if (!codeSent) {
+      if (await post('send-otp', { email })) setCodeSent(true);
+      return;
     }
+    const identity = await post('verify-otp', { email, otp: code });
+    if (identity) login(identity);
   };
 
-  const handleRecoverySubmit = (e: React.FormEvent) => {
+  const handleSecuritySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (recoveryInput) {
-      setRecoverySent(true);
-    }
+    const identity = await post('staff-login', { staffId, pin });
+    if (identity) login(identity);
   };
 
-  const isStudentValid = studentLoginMethod === 'email' 
-    ? studentEmailPrefix.length > 0 && studentPassword.length > 0
-    : studentErp.length === 8 && studentPassword.length > 0;
+  const switchTab = (tab: 'student' | 'security') => {
+    setActiveTab(tab);
+    setError('');
+  };
+
+  const errorMessage = error && (
+    <p role="alert" className="text-sm text-red-700 font-medium bg-red-50 border border-red-200 rounded-xl px-4 py-3">{error}</p>
+  );
 
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col items-center justify-center p-4 font-sans">
@@ -75,55 +87,7 @@ export default function LoginPortal() {
 
         {/* Main Card */}
         <div className="bg-white rounded-xl shadow-lg overflow-hidden border border-slate-200 flex flex-col">
-          {recoveryMode === 'student' ? (
-            <div className="p-8 flex flex-col gap-6 animate-in fade-in duration-300">
-              <div className="text-center space-y-2">
-                <h2 className="text-xl font-bold text-slate-900">Reset Institutional Password</h2>
-                <p className="text-sm text-slate-500">Enter your ERP ID or @dypvp.edu.in email to receive a secure password reset link.</p>
-              </div>
-
-              {recoverySent ? (
-                <div className="bg-emerald-50 border border-emerald-200 p-4 rounded-xl flex items-start gap-3">
-                  <MailCheck size={24} className="text-emerald-600 shrink-0" />
-                  <p className="text-sm text-emerald-800 font-medium">
-                    If this account is registered, a secure recovery link has been dispatched to your institutional email.
-                  </p>
-                </div>
-              ) : (
-                <form onSubmit={handleRecoverySubmit} className="flex flex-col gap-6">
-                  <div className="flex flex-col gap-2">
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">ERP ID or Email</label>
-                    <input 
-                      type="text" 
-                      required
-                      value={recoveryInput}
-                      onChange={(e) => setRecoveryInput(e.target.value)}
-                      placeholder="e.g. 12345678 or student@dypvp.edu.in"
-                      className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent shadow-inner font-mono text-sm transition-shadow"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={!recoveryInput}
-                    className="w-full bg-slate-900 text-white font-bold text-lg py-4 rounded-xl shadow-md hover:bg-slate-800 active:bg-black transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    Send Recovery Link
-                  </button>
-                </form>
-              )}
-
-              <button
-                onClick={() => {
-                  setRecoveryMode('none');
-                  setRecoverySent(false);
-                  setRecoveryInput('');
-                }}
-                className="w-full bg-white text-slate-700 font-bold text-sm py-3 rounded-xl border border-slate-200 hover:bg-slate-50 transition-colors"
-              >
-                Return to Login
-              </button>
-            </div>
-          ) : recoveryMode === 'security' ? (
+          {showPinHelp ? (
             <div className="p-8 flex flex-col gap-6 animate-in fade-in duration-300">
               <div className="text-center space-y-2">
                 <h2 className="text-xl font-bold text-slate-900">Enterprise Credential Recovery</h2>
@@ -141,7 +105,7 @@ export default function LoginPortal() {
               </div>
 
               <button
-                onClick={() => setRecoveryMode('none')}
+                onClick={() => setShowPinHelp(false)}
                 className="w-full bg-white text-slate-700 font-bold text-sm py-3 rounded-xl border border-slate-200 hover:bg-slate-50 transition-colors mt-2"
               >
                 Return to Login
@@ -152,7 +116,7 @@ export default function LoginPortal() {
               {/* Tabs */}
               <div className="flex border-b border-slate-200 bg-slate-50">
                 <button
-                  onClick={() => setActiveTab('student')}
+                  onClick={() => switchTab('student')}
                   className={`flex-1 py-4 text-sm font-bold uppercase tracking-wider transition-colors ${
                     activeTab === 'student' 
                       ? 'bg-white text-slate-900 border-b-2 border-slate-900' 
@@ -162,7 +126,7 @@ export default function LoginPortal() {
                   Student Portal
                 </button>
                 <button
-                  onClick={() => setActiveTab('security')}
+                  onClick={() => switchTab('security')}
                   className={`flex-1 py-4 text-sm font-bold uppercase tracking-wider transition-colors ${
                     activeTab === 'security' 
                       ? 'bg-white text-slate-900 border-b-2 border-slate-900' 
@@ -176,96 +140,60 @@ export default function LoginPortal() {
               <div className="p-8 flex flex-col gap-6">
                 {activeTab === 'student' ? (
                   <form onSubmit={handleStudentSubmit} className="flex flex-col gap-6 animate-in fade-in duration-300">
-                    
-                    {/* Login Method Toggle */}
-                    <div className="flex p-1 bg-slate-100 rounded-lg border border-slate-200">
-                      <button 
-                        type="button"
-                        onClick={() => setStudentLoginMethod('email')}
-                        className={`flex-1 py-2 text-sm font-bold rounded-md transition-all ${studentLoginMethod === 'email' ? 'bg-white shadow-sm text-slate-900 border border-slate-200/50' : 'text-slate-500 hover:text-slate-700'}`}
-                      >
-                        Login with Email
-                      </button>
-                      <button 
-                        type="button"
-                        onClick={() => setStudentLoginMethod('erp')}
-                        className={`flex-1 py-2 text-sm font-bold rounded-md transition-all ${studentLoginMethod === 'erp' ? 'bg-white shadow-sm text-slate-900 border border-slate-200/50' : 'text-slate-500 hover:text-slate-700'}`}
-                      >
-                        Login with ERP ID
-                      </button>
-                    </div>
-
-                    {/* Dynamic ID/Email Input */}
-                    {studentLoginMethod === 'email' ? (
-                      <div className="flex flex-col gap-2">
-                        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Institutional Email</label>
-                        <div className="flex bg-white border border-slate-300 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-slate-900 focus-within:border-transparent shadow-inner transition-shadow">
-                          <input 
-                            type="text" 
-                            value={studentEmailPrefix}
-                            onChange={(e) => setStudentEmailPrefix(e.target.value)}
-                            placeholder="12345678.dit"
-                            className="flex-1 px-4 py-3 outline-none text-slate-900 font-mono text-base min-w-0"
-                          />
-                          <div className="bg-slate-100 px-4 py-3 text-slate-500 border-l border-slate-300 select-none font-mono text-sm sm:text-base flex items-center justify-center whitespace-nowrap">
-                            @dypvp.edu.in
-                          </div>
+                    <div className="flex flex-col gap-2">
+                      <label htmlFor="studentEmail" className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Institutional Email</label>
+                      <div className="flex bg-white border border-slate-300 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-slate-900 focus-within:border-transparent shadow-inner transition-shadow">
+                        <input 
+                          id="studentEmail"
+                          type="text" 
+                          value={studentEmailPrefix}
+                          onChange={(e) => setStudentEmailPrefix(e.target.value)}
+                          disabled={codeSent}
+                          autoCapitalize="none"
+                          placeholder="12345678.dit"
+                          className="flex-1 px-4 py-3 outline-none text-slate-900 font-mono text-base min-w-0 disabled:text-slate-500"
+                        />
+                        <div className="bg-slate-100 px-4 py-3 text-slate-500 border-l border-slate-300 select-none font-mono text-sm sm:text-base flex items-center justify-center whitespace-nowrap">
+                          @dypvp.edu.in
                         </div>
                       </div>
-                    ) : (
+                    </div>
+
+                    {codeSent && (
                       <div className="flex flex-col gap-2">
-                        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Student ERP ID</label>
+                        <label htmlFor="loginCode" className="block text-xs font-bold text-slate-700 uppercase tracking-wider">6-Digit Code</label>
                         <input 
+                          id="loginCode"
                           type="text" 
-                          maxLength={8}
-                          value={studentErp}
-                          onChange={(e) => setStudentErp(e.target.value.replace(/\D/g, ''))}
-                          placeholder="Enter 8-digit ERP ID"
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          autoFocus
+                          maxLength={6}
+                          value={code}
+                          onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
                           className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent shadow-inner font-mono text-lg tracking-[0.2em] transition-shadow text-center"
                         />
+                        <div className="flex items-center justify-between gap-3 mt-1">
+                          <p className="text-sm text-slate-500">Check your email. The code lasts 10 minutes.</p>
+                          <button 
+                            type="button"
+                            onClick={() => { setCodeSent(false); setCode(''); setError(''); }}
+                            className="text-sm text-slate-500 hover:text-blue-500 transition-colors font-medium whitespace-nowrap"
+                          >
+                            Start again
+                          </button>
+                        </div>
                       </div>
                     )}
 
-                    {/* Password Input */}
-                    <div className="flex flex-col gap-2">
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Portal Password</label>
-                      <div className="relative">
-                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                          <Lock size={18} className="text-slate-400" />
-                        </div>
-                        <input 
-                          type={showStudentPassword ? "text" : "password"} 
-                          value={studentPassword}
-                          onChange={(e) => setStudentPassword(e.target.value)}
-                          placeholder="••••••••"
-                          className="w-full bg-white border border-slate-300 rounded-xl pl-11 pr-12 py-3 outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent shadow-inner font-mono text-lg tracking-[0.2em] transition-shadow"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowStudentPassword(!showStudentPassword)}
-                          className="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 hover:text-slate-600 transition-colors"
-                        >
-                          {showStudentPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-                        </button>
-                      </div>
-                      <div className="flex justify-end mt-1">
-                        <button 
-                          type="button"
-                          onClick={() => setRecoveryMode('student')}
-                          className="text-sm text-slate-500 hover:text-blue-500 transition-colors font-medium"
-                        >
-                          Forgot Portal Password?
-                        </button>
-                      </div>
-                    </div>
+                    {errorMessage}
 
-                    {/* Submit Button */}
                     <button
                       type="submit"
-                      disabled={!isStudentValid}
+                      disabled={isBusy || (codeSent ? code.length !== 6 : !studentEmailPrefix.trim())}
                       className="w-full bg-slate-900 text-white font-bold text-lg py-4 rounded-xl shadow-md hover:bg-slate-800 active:bg-black transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed mt-2"
                     >
-                      Authenticate <ArrowRight size={20} />
+                      {codeSent ? 'Log In' : 'Email Me a Code'} <ArrowRight size={20} />
                     </button>
                   </form>
                 ) : (
@@ -324,7 +252,7 @@ export default function LoginPortal() {
                         <div className="flex justify-end mt-1">
                           <button 
                             type="button"
-                            onClick={() => setRecoveryMode('security')}
+                            onClick={() => setShowPinHelp(true)}
                             className="text-sm text-slate-500 hover:text-blue-500 transition-colors font-medium"
                           >
                             Forgot Staff PIN?
@@ -333,9 +261,11 @@ export default function LoginPortal() {
                       </div>
                     </div>
 
+                    {errorMessage}
+
                     <button
                       type="submit"
-                      disabled={!staffId || !pin}
+                      disabled={isBusy || !staffId || !pin}
                       className="w-full bg-slate-900 text-white font-bold text-lg py-4 rounded-xl shadow-md hover:bg-slate-800 active:bg-black transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed mt-2"
                     >
                       <ShieldCheck size={22} />
