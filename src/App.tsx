@@ -18,7 +18,9 @@ import IntakeDashboard from './components/IntakeDashboard';
 import MasterAudit from './components/MasterAudit';
 import ProfileHub from './components/ProfileHub';
 import FlaggedUsers from './components/FlaggedUsers';
-import VerificationGateway from './components/VerificationGateway';
+import ClaimReview from './components/ClaimReview';
+import MyClaims from './components/MyClaims';
+import { CATEGORY_LABELS } from './categories';
 
 export interface FoundItem {
   id: string;
@@ -178,46 +180,52 @@ const INITIAL_AUDIT_LOGS: AuditLog[] = [
   { id: 'LOG-1004', timestamp: new Date(Date.now() - 1000 * 60 * 60).toISOString(), event: 'Amnesty Box Deposit', type: 'Deposit', uuid: 'INT-001', actor: 'UNKNOWN', details: 'Sensor triggered at Main Gate' },
 ];
 
+// Turns an item from the server into what the feed and item page show.
+const toFoundItem = (dbItem: any): FoundItem => ({
+  id: dbItem.id,
+  title: 'Logged Item',
+  category: CATEGORY_LABELS[dbItem.category] || 'Other',
+  tags: dbItem.tags,
+  location: `GPS: ${dbItem.lat.toFixed(4)}, ${dbItem.lng.toFixed(4)}`,
+  timeAgo: new Date(dbItem.foundAt).toLocaleString(),
+  status: 'Processing',
+  imageUrl: dbItem.hasImage ? `/api/claims/${dbItem.id}/image` : 'https://placehold.co/400x300?text=Processing...'
+});
+
+// These screens still show invented records.
+const SAMPLE_DATA_TABS = ['intake', 'inventory', 'audit', 'flagged-users'];
+
 function AppContent() {
-  const { userRole, isVerified } = useAuth();
-  const [activeTab, setActiveTab] = useState<'home' | 'found' | 'lost' | 'profile' | 'intake' | 'inventory' | 'audit' | 'qr-assets' | 'flagged-users'>('home');
+  const { userRole, isLoading, logout } = useAuth();
+  const [activeTab, setActiveTab] = useState<'home' | 'found' | 'lost' | 'profile' | 'claims' | 'my-claims' | 'intake' | 'inventory' | 'audit' | 'qr-assets' | 'flagged-users'>('home');
   const [items, setItems] = useState<FoundItem[]>([]);
   const [pendingItems, setPendingItems] = useState<PendingItem[]>(INITIAL_PENDING_ITEMS);
   const [inventory, setInventory] = useState<InventoryItem[]>(INITIAL_INVENTORY);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(INITIAL_AUDIT_LOGS);
   const [selectedItem, setSelectedItem] = useState<FoundItem | null>(null);
+  const [draftAnswer, setDraftAnswer] = useState(''); // What a student wrote in the Lost form, reused in their claim
 
   useEffect(() => {
     const fetchInventory = async () => {
       try {
-        const response = await fetch('http://127.0.0.1:5000/api/claims/inventory');
+        const response = await fetch('/api/claims/inventory');
+        if (response.status === 401) return logout();
         if (response.ok) {
-          const dbItems = await response.json();
-          const mappedItems = dbItems.map((dbItem: any) => ({
-            id: dbItem._id,
-            title: 'Logged Item',
-            category: dbItem.extractedTags?.[0] || 'Unknown',
-            tags: dbItem.extractedTags || [],
-            location: `GPS: ${dbItem.location.coordinates[1].toFixed(4)}, ${dbItem.location.coordinates[0].toFixed(4)}`, // Lat, Lng
-            timeAgo: new Date(dbItem.eventTimestamp).toLocaleString(),
-            status: 'Processing',
-            imageUrl: dbItem.imageUrl ? `http://127.0.0.1:5000/${dbItem.imageUrl.replace('\\', '/')}` : 'https://placehold.co/400x300?text=Processing...'
-          }));
-          setItems(mappedItems);
+          setItems((await response.json()).map(toFoundItem));
         }
       } catch (err) {
         console.error("Failed to fetch inventory from backend.");
       }
     };
-    if (activeTab === 'home') {
+    if (userRole && activeTab === 'home') {
       fetchInventory();
     }
-  }, [activeTab]);
+  }, [activeTab, userRole]);
 
   useEffect(() => {
-    if (userRole === 'SECURITY' && ['home', 'found', 'lost'].includes(activeTab)) {
-      setActiveTab('intake');
-    } else if (userRole === 'STUDENT' && ['intake', 'inventory', 'audit'].includes(activeTab)) {
+    if (userRole === 'SECURITY' && ['home', 'found', 'lost', 'my-claims'].includes(activeTab)) {
+      setActiveTab('claims');
+    } else if (userRole === 'STUDENT' && ['claims', 'intake', 'inventory', 'audit'].includes(activeTab)) {
       setActiveTab('home');
     }
   }, [userRole, activeTab]);
@@ -303,6 +311,8 @@ function AppContent() {
     setSelectedItem(null);
   };
 
+  if (isLoading) return null;
+
   if (!userRole) {
     return <LoginPortal />;
   }
@@ -311,25 +321,26 @@ function AppContent() {
     return (
       <SecureItemDetail 
         item={selectedItem} 
-        onBack={() => setSelectedItem(null)} 
+        draftAnswer={draftAnswer}
+        onBack={() => { setSelectedItem(null); setDraftAnswer(''); }}
+        onViewClaims={() => { setSelectedItem(null); setDraftAnswer(''); setActiveTab('my-claims'); }}
       />
     );
   }
 
   return (
-    <AppShell activeTab={['qr-assets', 'flagged-users'].includes(activeTab) ? 'profile' : activeTab as any} onTabChange={setActiveTab as any}>
+    <AppShell activeTab={['qr-assets', 'flagged-users', 'my-claims'].includes(activeTab) ? 'profile' : activeTab as any} onTabChange={setActiveTab as any}>
+      {userRole === 'SECURITY' && SAMPLE_DATA_TABS.includes(activeTab) && (
+        <p className="bg-amber-100 text-amber-900 text-sm font-medium px-5 py-3">
+          Sample data: nothing on this screen is real yet. Real claims are under Claims.
+        </p>
+      )}
+      {activeTab === 'claims' && userRole === 'SECURITY' && <ClaimReview />}
+      {activeTab === 'my-claims' && userRole === 'STUDENT' && <MyClaims onBack={() => setActiveTab('profile')} />}
       {activeTab === 'home' && <HomeDashboard items={items} onItemClick={setSelectedItem} />}
-      {activeTab === 'found' && (
-        <VerificationGateway>
-          <FoundItemForm />
-        </VerificationGateway>
-      )}
-      {activeTab === 'lost' && (
-        <VerificationGateway>
-          <LostItemForm />
-        </VerificationGateway>
-      )}
-      {activeTab === 'profile' && <ProfileHub onNavigateToAssets={() => setActiveTab('qr-assets')} onNavigateToFlaggedUsers={() => setActiveTab('flagged-users')} />}
+      {activeTab === 'found' && <FoundItemForm />}
+      {activeTab === 'lost' && <LostItemForm onOpenMatch={(dbItem, description) => { setDraftAnswer(description); setSelectedItem(toFoundItem(dbItem)); }} />}
+      {activeTab === 'profile' && <ProfileHub onNavigateToAssets={() => setActiveTab('qr-assets')} onNavigateToClaims={() => setActiveTab('my-claims')} onNavigateToFlaggedUsers={() => setActiveTab('flagged-users')} />}
       {activeTab === 'qr-assets' && <MyQRAssets onBack={() => setActiveTab('profile')} />}
       {activeTab === 'flagged-users' && <FlaggedUsers onBack={() => setActiveTab('profile')} />}
       {activeTab === 'intake' && userRole === 'SECURITY' && <IntakeDashboard pendingItems={pendingItems} onVerifyIntake={handleVerifyIntake} />}

@@ -22,14 +22,16 @@ By combining Edge AI, sophisticated spatiotemporal modeling, and physical IoT in
 
 ## 🚀 Core Capabilities & Features
 
-### 1. Zero-Trust 'Secret Key' Verification
-Combats adversarial claiming using an automated AI verification pipeline. Finders input a non-obvious "Secret Key" description of the item. Claimants must accurately describe this hidden feature.
-- **Auto-Approve (>0.85 Match)**: Instant pickup ticket generated.
-- **Auto-Reject (<0.40 Match)**: Denied claim and penalized Trust Score.
-- **Provisional (0.40 - 0.85 Match)**: Flagged for manual security review.
+### 1. 'Secret Key' Claims, Decided by Security Staff
+Finders write a non-obvious "Secret Key" detail about the item. A student who claims it must describe that detail, and security staff see both side by side with the photo.
+- **Approve**: the student gets a one-time pickup code, and the item leaves the feed.
+- **Reject**: the claim is closed. Each student can claim an item only once, so nobody can keep guessing.
+- **Hand over**: staff check the student's ID card and enter their pickup code. The record keeps who approved and who handed over.
+
+The AI does not decide claims. In testing it approved every claim it was given, including four false ones.
 
 ### 2. Spatiotemporal Match Probability Modeling
-Ditches deterministic, exact-match queries in favor of a probabilistic approach. Synthesizes spatial displacement (via the **Haversine formula**) and temporal decay (exponential decline of pedestrian movement probability) to confidently match lost and found reports despite GPS drift and delays.
+Ditches deterministic, exact-match queries in favor of a probabilistic approach. Synthesizes spatial displacement (via the **Haversine formula**) and temporal decay (exponential decline of pedestrian movement probability) to suggest found items to someone who lost one, despite GPS drift and delays. It only ranks suggestions.
 
 ### 3. PII Redaction Pipeline
 Automatically protects students from DPDP Act violations. An in-memory OCR stream powered by `tesseract.js` scans uploaded images for sensitive government formats (e.g., PAN Cards, Aadhaar Cards). Matching coordinates are aggressively blurred using Gaussian processing *before* the image is ever written to disk.
@@ -69,10 +71,10 @@ graph TD
 | Domain | Technology / Framework | Function |
 | :--- | :--- | :--- |
 | **Frontend** | React 19, Vite, Tailwind CSS 4 | Mobile-First Progressive Web App. Offline support & dynamic UI. |
-| **Backend Core** | Node.js, Express, TypeScript | Business logic, 3-Tier AI routing, and API ingestion. |
+| **Backend Core** | Node.js, Express, TypeScript | Business logic, staff claim review, and API ingestion. |
 | **AI Microservice** | Python, FastAPI, PyTorch | Edge deployment of VLM & NLP models. |
-| **Vision Model (VLM)** | Moondream2 (1.8B params) | Small-parameter image reasoning and feature extraction. |
-| **NLP Model** | GLiNER | Declarative Named Entity Recognition (NER) for the "Secret Key". |
+| **Vision Model (VLM)** | Moondream2 (1.8B params) | Describes photos of found items for security staff. |
+| **NLP Model** | GLiNER | Not used by the app at the moment. It supported the AI claim check that staff review replaced. |
 | **Database** | MongoDB | Spatiotemporal storage using `$geoNear` aggregation pipelines. |
 | **Image Processing** | Sharp, Tesseract.js | In-memory PII redaction and Gaussian blurring. |
 
@@ -99,8 +101,8 @@ To provide frictionless 24/7 service, the architecture supports automated steel 
 
 ### Prerequisites
 - **Node.js** (v18+)
-- **Python** (3.10+) & `uv` or `pip`
-- **MongoDB** instance running locally or via Atlas.
+- **Python** 3.10 to 3.12 & `uv` or `pip`
+- **MongoDB** instance running locally or via Atlas. With Docker: `docker run -d --name campustrace-mongo -p 127.0.0.1:27017:27017 mongo:8`
 - C++ Build tools (required for `sharp` compilation on some platforms).
 
 ### 1. Repository Setup
@@ -114,13 +116,9 @@ npm install
 
 ### 2. Environment Variables
 
-Create a `.env` file in the root directory (use `.env.example` as a template):
-```env
-# Node.js
-PORT=3000
-MONGODB_URI=mongodb://127.0.0.1:27017/campustrace
-VLV_SERVICE_URL=http://127.0.0.1:8000
-JWT_SECRET=your_super_secret_key
+Optional for local development, where every setting has a default. To change one, copy the template and edit it:
+```bash
+cp .env.example .env
 ```
 
 ### 3. Python AI Microservice Setup
@@ -147,11 +145,26 @@ From the root directory, run:
 npm start
 ```
 - **Frontend App**: `http://localhost:3000` (or local IP)
-- **Node Backend**: `http://localhost:5000`
+- **Node Backend**: `http://127.0.0.1:5050` (the website reaches it through `/api`)
 - **Python AI API**: `http://127.0.0.1:8000/docs`
 
 > [!NOTE] 
 > On the very first run, the Python microservice will download the `moondream2` and `GLiNER` models (~3-4 GB). Please ensure you have sufficient disk space and a stable internet connection.
+
+### 5. Log In
+
+- **Students** log in with a code sent to their campus email. Without a mail server in `.env`, the code is printed in the terminal running `npm start`.
+- **Security staff** need an account. This asks for a PIN and also resets an existing one:
+```bash
+npm run staff:add -- SEC-001
+```
+
+### 6. Run the Tests
+
+With MongoDB running (the tests use their own temporary database):
+```bash
+npm test
+```
 
 ---
 

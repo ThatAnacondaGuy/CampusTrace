@@ -1,9 +1,8 @@
 /**
  * Mathematical Spatiotemporal Matcher Utility
- * Computes Match Probability Score (MPS) based on:
+ * Ranks found items for someone who lost one, based on:
  * 1. Haversine Spatial Distance (S)
  * 2. Continuous Exponential Temporal Decay (T)
- * 3. AI Semantic NLP Score (V)
  */
 
 export class MatcherUtils {
@@ -60,14 +59,9 @@ export class MatcherUtils {
   }
 
   /**
-   * The Unified Spatiotemporal Match Probability Function
+   * Ranks suggestions for a lost item. It never decides who owns something.
    */
-  public static calculateUnifiedScore(
-    spatialScore: number, 
-    temporalScore: number, 
-    aiVlvScore: number,
-    weights = { alpha: 0.3, beta: 0.2, gamma: 0.5 } // Weight coefficients. AI score has the highest priority mapping the secret key.
-  ): number {
-    return (weights.alpha * spatialScore) + (weights.beta * temporalScore) + (weights.gamma * aiVlvScore);
+  public static calculateMatchScore(spatialScore: number, temporalScore: number): number {
+    return (0.6 * spatialScore) + (0.4 * temporalScore);
   }
 }

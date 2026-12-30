@@ -1,9 +1,13 @@
+# Needs Python 3.10 to 3.12. These versions are pinned together: transformers 4.40
+# does not work with current torch, numpy 2 or Pillow 12.
 fastapi
 uvicorn
 pydantic
-torch
-transformers<=4.40.0
-Pillow
+torch==2.5.1
+torchvision==0.20.1
+transformers==4.40.0
+numpy<2
+Pillow<12
 einops
 accelerate
-gliner
+gliner==0.2.22
